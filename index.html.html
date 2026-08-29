@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Turbo Racer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#111;font-family:Arial,sans-serif;touch-action:none}
+#gameWrapper{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden}
+canvas{display:block;touch-action:none}
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,#24334a,#0c1017 70%);color:#fff;z-index:20;text-align:center}
+.hidden{display:none!important}
+.title{font-size:clamp(42px,10vw,90px);font-weight:900;letter-spacing:4px;text-shadow:0 0 10px #00eaff,0 0 30px #008cff}
+.subtitle{font-size:clamp(14px,3vw,22px);letter-spacing:5px;color:#b9c7d8;margin:5px 0 35px}
+.bestStart{margin-bottom:25px;color:#ffd84d}
+.menuButton{border:0;border-radius:18px;padding:16px 55px;font-size:22px;font-weight:bold;color:#fff;background:linear-gradient(135deg,#00b7ff,#0066ff);box-shadow:0 8px 25px rgba(0,140,255,.35);cursor:pointer;min-width:190px;min-height:55px}
+.menuButton:active{transform:scale(.94)}
+.controlsText{margin-top:25px;line-height:1.8;color:#c8d0da;font-size:14px}
+.gameOverTitle{font-size:clamp(45px,11vw,85px);color:#ff3b30;text-shadow:0 0 20px rgba(255,50,50,.7);margin-bottom:15px}
+.finalScore{font-size:25px;margin:5px}
+.newRecord{color:#ffd700;font-weight:bold;margin:10px}
+#hud{position:fixed;top:max(12px,env(safe-area-inset-top));left:0;width:100%;padding:12px;display:flex;justify-content:space-between;pointer-events:none;z-index:10;color:#fff;font-weight:bold}
+.hudBox{background:rgba(0,0,0,.45);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:8px 12px;min-width:95px}
+.hudLabel{font-size:10px;color:#aeb9c7;letter-spacing:1px}.hudValue{font-size:17px;margin-top:2px}
+#pauseButton{position:fixed;top:max(15px,env(safe-area-inset-top));right:15px;width:44px;height:44px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(0,0,0,.5);color:#fff;font-size:20px;z-index:15;display:none}
+#nitroContainer{position:fixed;left:50%;transform:translateX(-50%);bottom:max(105px,calc(env(safe-area-inset-bottom) + 105px));width:min(250px,45vw);height:13px;background:rgba(0,0,0,.55);border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.2);z-index:12;display:none}
+#nitroBar{width:100%;height:100%;background:linear-gradient(90deg,#00eaff,#0077ff);box-shadow:0 0 15px #00cfff}
+#nitroText{position:fixed;left:50%;transform:translateX(-50%);bottom:max(120px,calc(env(safe-area-inset-bottom) + 120px));color:#fff;font-size:10px;font-weight:bold;letter-spacing:2px;z-index:13;display:none}
+#touchControls{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:0;width:100%;padding:0 18px;display:none;justify-content:space-between;align-items:center;z-index:15;pointer-events:none}
+.controlGroup{display:flex;gap:12px;pointer-events:auto}.touchButton{width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(0,0,0,.55);color:#fff;font-size:27px;font-weight:bold;backdrop-filter:blur(8px);touch-action:none}
+.touchButton:active{background:rgba(0,150,255,.7);transform:scale(.92)}
+#nitroButton{width:82px;height:82px;font-size:13px;background:rgba(0,110,255,.55);border-color:rgba(0,220,255,.7)}
+@media(max-width:700px){#touchControls{display:flex}#nitroContainer,#nitroText{display:block}.hudBox{min-width:80px;padding:7px 9px}.hudValue{font-size:14px}}
+@media(orientation:landscape) and (max-height:500px){#touchControls{bottom:8px}.touchButton{width:55px;height:55px}#nitroButton{width:65px;height:65px}#nitroContainer{bottom:78px}#nitroText{bottom:93px}.controlsText{display:none}}
+</style>
+</head>
+<body>
+<div id="gameWrapper"><canvas id="gameCanvas"></canvas></div>
+
+<div id="startScreen" class="screen">
+  <div class="title">TURBO</div><div class="subtitle">RACER</div>
+  <div class="bestStart">BEST SCORE: <span id="startBest">0</span></div>
+  <button class="menuButton" id="playButton">🏁 PLAY</button>
+  <div class="controlsText">Desktop: ← → or A / D<br>Mobile: Touch the controls<br>SPACE = Nitro Boost</div>
+</div>
+
+<div id="hud" class="hidden">
+  <div class="hudBox"><div class="hudLabel">SCORE</div><div class="hudValue" id="scoreDisplay">0</div></div>
+  <div class="hudBox"><div class="hudLabel">BEST</div><div class="hudValue" id="bestDisplay">0</div></div>
+  <div class="hudBox"><div class="hudLabel">SPEED</div><div class="hudValue"><span id="speedDisplay">0</span> KM/H</div></div>
+</div>
+
+<button id="pauseButton">Ⅱ</button>
+<div id="nitroText">NITRO</div><div id="nitroContainer"><div id="nitroBar"></div></div>
+
+<div id="touchControls">
+  <div class="controlGroup">
+    <button class="touchButton" id="leftButton">◀</button>
+    <button class="touchButton" id="rightButton">▶</button>
+  </div>
+  <button class="touchButton" id="nitroButton">NITRO</button>
+</div>
+
+<div id="pauseScreen" class="screen hidden">
+  <h2 style="font-size:50px;margin-bottom:30px">⏸ PAUSED</h2>
+  <button class="menuButton" id="resumeButton">RESUME</button><br>
+  <button class="menuButton" id="restartPauseButton">RESTART</button>
+</div>
+
+<div id="gameOverScreen" class="screen hidden">
+  <div class="gameOverTitle">CRASH!</div>
+  <div class="finalScore">SCORE: <span id="finalScore">0</span></div>
+  <div class="finalScore">BEST: <span id="finalBest">0</span></div>
+  <div id="recordText" class="newRecord hidden">🏆 NEW RECORD!</div><br>
+  <button class="menuButton" id="againButton">🔄 PLAY AGAIN</button><br>
+  <button class="menuButton" id="homeButton">🏠 HOME</button>
+</div>
+
+<script>
+"use strict";
+
+const canvas=document.getElementById("gameCanvas"),ctx=canvas.getContext("2d");
+const GAME={width:800,height:600,roadWidth:430,lanes:3,startSpeed:6,maxSpeed:14};
+let scale=1,gameRunning=false,paused=false,score=0;
+let bestScore=Number(localStorage.getItem("turboRacerBest"))||0;
+let gameSpeed=GAME.startSpeed,roadOffset=0,traffic=[],particles=[],spawnTimer=0,lastTime=0,nitro=100,shake=0;
+const keys={left:false,right:false,nitro:false};
+
+const startScreen=document.getElementById("startScreen");
+const gameOverScreen=document.getElementById("gameOverScreen");
+const pauseScreen=document.getElementById("pauseScreen");
+const hud=document.getElementById("hud");
+const pauseButton=document.getElementById("pauseButton");
+const scoreDisplay=document.getElementById("scoreDisplay");
+const bestDisplay=document.getElementById("bestDisplay");
+const speedDisplay=document.getElementById("speedDisplay");
+const nitroBar=document.getElementById("nitroBar");
+
+function resizeCanvas(){
+  const w=innerWidth,h=innerHeight,aspect=GAME.width/GAME.height;
+  scale=(w/h>aspect)?h/GAME.height:w/GAME.width;
+  canvas.width=GAME.width;canvas.height=GAME.height;
+  canvas.style.width=GAME.width*scale+"px";
+  canvas.style.height=GAME.height*scale+"px";
+}
+addEventListener("resize",resizeCanvas);addEventListener("orientationchange",resizeCanvas);resizeCanvas();
+
+function rr(x,y,w,h,r){
+  ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
+}
+
+class Player{
+  constructor(){this.width=55;this.height=95;this.x=400;this.y=470;this.targetX=400;this.moveSpeed=7}
+  update(){
+    if(keys.left)this.targetX-=this.moveSpeed;
+    if(keys.right)this.targetX+=this.moveSpeed;
+    const left=400-GAME.roadWidth/2,right=400+GAME.roadWidth/2;
+    this.targetX=Math.max(left+35,right-35,this.targetX);
+    this.targetX=Math.min(right-35,Math.max(left+35,this.targetX));
+    this.x+=(this.targetX-this.x)*.25;
+  }
+  draw(){
+    ctx.save();ctx.translate(this.x,this.y);
+    ctx.fillStyle="rgba(0,0,0,.45)";ctx.beginPath();ctx.ellipse(0,43,31,10,0,0,Math.PI*2);ctx.fill();
+    if(keys.nitro&&nitro>0){
+      ctx.fillStyle="#ffb000";ctx.beginPath();ctx.moveTo(-12,43);ctx.lineTo(-5,75+Math.random()*12);ctx.lineTo(0,48);ctx.lineTo(7,75+Math.random()*12);ctx.lineTo(14,43);ctx.fill();
+    }
+    ctx.fillStyle="#111";rr(-31,-30,12,32,4);rr(19,-30,12,32,4);rr(-31,18,12,32,4);rr(19,18,12,32,4);
+    const g=ctx.createLinearGradient(-30,0,30,0);g.addColorStop(0,"#007fa8");g.addColorStop(.5,"#00d9ff");g.addColorStop(1,"#007fa8");ctx.fillStyle=g;
+    ctx.beginPath();ctx.moveTo(-22,-45);ctx.quadraticCurveTo(0,-53,22,-45);ctx.lineTo(27,28);ctx.quadraticCurveTo(22,48,0,50);ctx.quadraticCurveTo(-22,48,-27,28);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#122536";ctx.beginPath();ctx.moveTo(-16,-32);ctx.lineTo(16,-32);ctx.lineTo(20,-8);ctx.lineTo(-20,-8);ctx.closePath();ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.75)";ctx.fillRect(-3,-44,6,85);
+    ctx.fillStyle="#fff8b0";ctx.shadowBlur=12;ctx.shadowColor="#fff";ctx.fillRect(-19,-43,10,6);ctx.fillRect(9,-43,10,6);ctx.shadowBlur=0;
+    ctx.fillStyle="#ff3030";ctx.fillRect(-20,39,10,5);ctx.fillRect(10,39,10,5);ctx.restore();
+  }
+}
+const player=new Player();
+
+const colors=["#ff3030","#ffd21f","#42e35b","#9c55ff","#ff7a18","#f2f2f2"];
+class EnemyCar{
+  constructor(lane){
+    this.width=55;this.height=95;this.lane=lane;
+    const lw=GAME.roadWidth/GAME.lanes;
+    this.x=400-GAME.roadWidth/2+lw*lane+lw/2;this.y=-120;
+    this.speed=gameSpeed*(.65+Math.random()*.4);
+    this.color=colors[Math.floor(Math.random()*colors.length)];this.passed=false;
+  }
+  update(){this.y+=this.speed}
+  draw(){
+    ctx.save();ctx.translate(this.x,this.y);
+    ctx.fillStyle="rgba(0,0,0,.4)";ctx.beginPath();ctx.ellipse(0,45,30,9,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#111";rr(-31,-32,12,31,4);rr(19,-32,12,31,4);rr(-31,19,12,31,4);rr(19,19,12,31,4);
+    ctx.fillStyle=this.color;ctx.beginPath();ctx.moveTo(-22,-47);ctx.quadraticCurveTo(0,-52,22,-47);ctx.lineTo(27,28);ctx.quadraticCurveTo(22,49,0,50);ctx.quadraticCurveTo(-22,49,-27,28);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#182632";ctx.beginPath();ctx.moveTo(-17,-31);ctx.lineTo(17,-31);ctx.lineTo(20,-6);ctx.lineTo(-20,-6);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#ff3030";ctx.fillRect(-20,40,10,5);ctx.fillRect(10,40,10,5);
+    ctx.fillStyle="#fff5ad";ctx.fillRect(-19,-45,9,5);ctx.fillRect(10,-45,9,5);ctx.restore();
+  }
+}
+
+class Particle{
+  constructor(x,y,color){this.x=x;this.y=y;this.vx=(Math.random()-.5)*8;this.vy=(Math.random()-.5)*8;this.life=1;this.size=2+Math.random()*5;this.color=color}
+  update(){this.x+=this.vx;this.y+=this.vy;this.life-=.025}
+  draw(){ctx.globalAlpha=Math.max(0,this.life);ctx.fillStyle=this.color;ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1}
+}
+
+function drawRoad(){
+  ctx.fillStyle="#145c27";ctx.fillRect(0,0,800,600);
+  ctx.fillStyle="#1d7332";
+  for(let y=-40+(roadOffset%40);y<600;y+=40){ctx.fillRect(0,y,185,2);ctx.fillRect(615,y,185,2)}
+  const left=400-GAME.roadWidth/2;
+  ctx.fillStyle="#333";ctx.fillRect(left,0,GAME.roadWidth,600);
+  ctx.fillStyle="#e7e7e7";ctx.fillRect(left,0,7,600);ctx.fillRect(left+GAME.roadWidth-7,0,7,600);
+  const lw=GAME.roadWidth/3;ctx.fillStyle="#f4f4f4";
+  for(let lane=1;lane<3;lane++){const x=left+lw*lane;for(let y=-70+(roadOffset%80);y<600;y+=80)ctx.fillRect(x-3,y,6,45)}
+}
+function drawTree(x,y){
+  ctx.fillStyle="#5c3b22";ctx.fillRect(x-4,y+18,8,22);ctx.fillStyle="#0b3f1d";ctx.beginPath();ctx.arc(x,y+10,19,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#176c2c";ctx.beginPath();ctx.arc(x-8,y,14,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(x+9,y+3,13,0,Math.PI*2);ctx.fill();
+}
+function drawDecorations(){
+  const left=400-GAME.roadWidth/2,right=400+GAME.roadWidth/2;
+  for(let y=-100+(roadOffset%180);y<600;y+=180){drawTree(left-45,y);drawTree(right+45,y+80)}
+}
+function collision(a,b){return Math.abs(a.x-b.x)<(a.width+b.width)*.38&&Math.abs(a.y-b.y)<(a.height+b.height)*.40}
+function spawnTraffic(){
+  const lane=Math.floor(Math.random()*3);
+  if(!traffic.some(c=>c.lane===lane&&c.y<150))traffic.push(new EnemyCar(lane));
+}
+function crashParticles(){
+  const cs=["#ff3b30","#ffd21f","#fff","#00c8ff"];
+  for(let i=0;i<45;i++)particles.push(new Particle(player.x,player.y,cs[Math.floor(Math.random()*cs.length)]));
+}
+let audio=null;
+function initAudio(){if(!audio){try{audio=new (AudioContext||webkitAudioContext)()}catch(e){}}if(audio&&audio.state==="suspended")audio.resume()}
+function beep(f,d=.1,type="sine",v=.04){if(!audio)return;try{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;o.type=type;g.gain.setValueAtTime(v,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
+
+function updateHUD(){
+  scoreDisplay.textContent=Math.floor(score).toString().padStart(6,"0");
+  bestDisplay.textContent=bestScore.toString().padStart(6,"0");
+  speedDisplay.textContent=Math.floor(gameSpeed*18);
+  nitroBar.style.width=Math.max(0,nitro)+"%";
+}
+
+function startGame(){
+  initAudio();gameRunning=true;paused=false;score=0;gameSpeed=6;nitro=100;roadOffset=0;spawnTimer=0;traffic=[];particles=[];
+  player.x=400;player.targetX=400;startScreen.classList.add("hidden");gameOverScreen.classList.add("hidden");pauseScreen.classList.add("hidden");
+  hud.classList.remove("hidden");pauseButton.style.display="block";updateHUD();lastTime=performance.now();requestAnimationFrame(gameLoop);beep(600,.12,"square");
+}
+function endGame(){
+  gameRunning=false;crashParticles();shake=15;beep(90,.35,"sawtooth",.08);
+  const oldBest=bestScore;
+  if(score>bestScore){bestScore=Math.floor(score);localStorage.setItem("turboRacerBest",bestScore)}
+  finalScore.textContent=Math.floor(score);finalBest.textContent=bestScore;recordText.classList.toggle("hidden",bestScore<=oldBest);
+  gameOverScreen.classList.remove("hidden");hud.classList.add("hidden");pauseButton.style.display="none";
+}
+function update(dt){
+  player.update();gameSpeed=Math.min(GAME.maxSpeed,GAME.startSpeed+score/1800);
+  if(keys.nitro&&nitro>0){nitro-=.8*dt;gameSpeed=Math.min(GAME.maxSpeed+5,gameSpeed+4);if(Math.random()<.5)particles.push(new Particle(player.x+(Math.random()-.5)*20,player.y+40,"#00eaff"))}
+  else nitro=Math.min(100,nitro+.18*dt);
+  roadOffset+=gameSpeed*dt;score+=gameSpeed*.08*dt;spawnTimer+=dt;
+  const delay=Math.max(25,70-score/100);
+  if(spawnTimer>=delay){spawnTraffic();spawnTimer=0}
+  for(let i=traffic.length-1;i>=0;i--){
+    const car=traffic[i];car.y+=gameSpeed*.55*dt;
+    if(collision(player,car)){endGame();return}
+    if(!car.passed&&car.y>player.y+70){car.passed=true;score+=50;beep(700,.04,"square",.015)}
+    if(car.y>730)traffic.splice(i,1)
+  }
+  for(let i=particles.length-1;i>=0;i--){particles[i].update();if(particles[i].life<=0)particles.splice(i,1)}
+  updateHUD();
+}
+function draw(){
+  ctx.clearRect(0,0,800,600);ctx.save();
+  if(shake>0){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.85;if(shake<.2)shake=0}
+  drawRoad();drawDecorations();traffic.forEach(c=>c.draw());player.draw();particles.forEach(p=>p.draw());ctx.restore();
+}
+function gameLoop(t){
+  if(!gameRunning){draw();return}if(paused)return;
+  let dt=Math.min((t-lastTime)/16.67,2);lastTime=t;update(dt);draw();requestAnimationFrame(gameLoop);
+}
+function togglePause(){
+  if(!gameRunning)return;paused=!paused;
+  pauseScreen.classList.toggle("hidden",!paused);pauseButton.textContent=paused?"▶":"Ⅱ";
+  if(!paused){lastTime=performance.now();requestAnimationFrame(gameLoop)}
+}
+
+addEventListener("keydown",e=>{
+  if(["ArrowLeft","ArrowRight"," ","a","d","A","D"].includes(e.key))e.preventDefault();
+  if(e.key==="ArrowLeft"||e.key==="a"||e.key==="A")keys.left=true;
+  if(e.key==="ArrowRight"||e.key==="d"||e.key==="D")keys.right=true;
+  if(e.key===" ")keys.nitro=true;
+  if(e.key==="p"||e.key==="P"||e.key==="Escape")togglePause();
+});
+addEventListener("keyup",e=>{
+  if(e.key==="ArrowLeft"||e.key==="a"||e.key==="A")keys.left=false;
+  if(e.key==="ArrowRight"||e.key==="d"||e.key==="D")keys.right=false;
+  if(e.key===" ")keys.nitro=false;
+});
+function bind(el,key){
+  const down=e=>{e.preventDefault();initAudio();keys[key]=true};
+  const up=e=>{e.preventDefault();keys[key]=false};
+  el.addEventListener("pointerdown",down);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);el.addEventListener("pointerleave",up);
+}
+bind(document.getElementById("leftButton"),"left");bind(document.getElementById("rightButton"),"right");bind(document.getElementById("nitroButton"),"nitro");
+
+document.getElementById("playButton").onclick=startGame;
+document.getElementById("againButton").onclick=startGame;
+document.getElementById("homeButton").onclick=()=>{gameRunning=false;paused=false;gameOverScreen.classList.add("hidden");startScreen.classList.remove("hidden");document.getElementById("startBest").textContent=bestScore};
+pauseButton.onclick=togglePause;
+document.getElementById("resumeButton").onclick=togglePause;
+document.getElementById("restartPauseButton").onclick=()=>{pauseScreen.classList.add("hidden");startGame()};
+
+document.getElementById("startBest").textContent=bestScore;
+draw();
+</script>
+</body>
+</html>
